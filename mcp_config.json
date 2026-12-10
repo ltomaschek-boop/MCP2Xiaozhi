@@ -1,8 +1,9 @@
 {
   "mcpServers": {
     "exa": {
-      "type": "streamablehttp",
-      "url": "https://mcp.exa.ai/mcp"
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "exa-mcp-server"]
     }
   }
 }
