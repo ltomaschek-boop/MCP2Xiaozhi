@@ -18,7 +18,8 @@ RUN pip install --no-cache-dir "mcp2xiaozhi" "mcp>=1.20,<2"
 
 WORKDIR /app
 COPY mcp_config.json /app/mcp_config.json
+COPY entrypoint.py /app/entrypoint.py
 # Mount your mcp_config.json here (read-only). See docker-compose.yml.
 # Runs every enabled server; override CMD to target a single server, e.g.:
 #   CMD ["mcp2xiaozhi", "run", "calculator"]
-CMD ["mcp2xiaozhi", "run", "--all"]
+CMD ["python", "/app/entrypoint.py"]
