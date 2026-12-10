@@ -1,12 +1,8 @@
-
 {
   "mcpServers": {
-    "web-search": {
+    "exa": {
       "type": "streamablehttp",
-      "url": "https://mcp.tavily.com/mcp/",
-      "headers": {
-        "X-Tavily-Access-Mode": "keyless"
-      }
+      "url": "https://mcp.exa.ai/mcp"
     }
   }
 }
