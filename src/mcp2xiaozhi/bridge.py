@@ -15,10 +15,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import random
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
+from pydantic import TypeAdapter
 
 import anyio
 from mcp.shared.message import SessionMessage
@@ -183,7 +183,7 @@ class McpBridge:
                     continue
                 logger.debug("[%s] ws >> mcp: %s", self.name, _truncate(raw))
                 try:
-                    message = JSONRPCMessage.model_validate(json.loads(raw))
+                    message = TypeAdapter(JSONRPCMessage).validate_json(raw)
                 except Exception as exc:
                     self.metrics.malformed_frames += 1
                     logger.warning(
