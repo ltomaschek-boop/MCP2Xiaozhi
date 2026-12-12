@@ -1,10 +1,4 @@
-# mcp2xiaozhi bridge — run any MCP server as a persistent service.
-# https://github.com/StanleyChanH/MCP2Xiaozhi
-#
-# Usage:
-#   1. Place mcp_config.json next to docker-compose.yml (or mount it).
-#   2. Set MCP_ENDPOINT (and MCP_ENDPOINT_<NAME> per server) via env / .env.
-#   3. docker compose up -d --build
+
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -14,12 +8,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm \
     && rm -rf /var/lib/apt/lists/*
-RUN pip install --no-cache-dir "mcp2xiaozhi" "mcp>=1.20,<2"
 
 WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src/ ./src/
 COPY mcp_config.json /app/mcp_config.json
 COPY entrypoint.py /app/entrypoint.py
-# Mount your mcp_config.json here (read-only). See docker-compose.yml.
-# Runs every enabled server; override CMD to target a single server, e.g.:
-#   CMD ["mcp2xiaozhi", "run", "calculator"]
+COPY memory_server.py /app/memory_server.py
+
+RUN pip install --no-cache-dir .
+
 CMD ["python", "/app/entrypoint.py"]
