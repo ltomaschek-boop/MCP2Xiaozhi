@@ -1,9 +1,15 @@
+
 {
   "mcpServers": {
     "exa": {
       "type": "stdio",
       "command": "npx",
       "args": ["-y", "exa-mcp-server"]
+    },
+    "memory": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["/app/memory_server.py"]
     }
   }
 }
