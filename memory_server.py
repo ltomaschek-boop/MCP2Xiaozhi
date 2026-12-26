@@ -1,95 +1,113 @@
 
 import os
-import sqlite3
-from datetime import datetime, timezone
+import httpx
 from mcp.server.fastmcp import FastMCP
 
-DB_PATH = "/data/memory.db"
+API_URL = os.environ["SHARED_MEMORY_URL"].rstrip("/")
+API_TOKEN = os.environ["SHARED_MEMORY_TOKEN"]
 
-os.makedirs("/data", exist_ok=True)
+server = FastMCP("Stacky Shared Memory")
 
-server = FastMCP("StackChan Memory")
 
-def get_db():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    return conn
+def api_request(method: str, endpoint: str, **kwargs):
+    headers = {
+        "Authorization": f"Bearer {API_TOKEN}",
+        "Accept": "application/json"
+    }
 
-def initialize():
-    with get_db() as conn:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS memories (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                content TEXT NOT NULL,
-                category TEXT DEFAULT 'general',
-                created_at TEXT NOT NULL
-            )
-        """)
+    with httpx.Client(timeout=20.0) as client:
+        response = client.request(
+            method,
+            f"{API_URL}{endpoint}",
+            headers=headers,
+            **kwargs
+        )
+        response.raise_for_status()
+        return response.json()
+
 
 @server.tool()
 def save_memory(content: str, category: str = "general") -> str:
-    """Salveaza o informatie importanta in memoria permanenta."""
+    """Salveaza o informatie in memoria comuna Stacky si RoboDog."""
     if not content.strip():
         return "Eroare: memoria nu poate fi goala."
 
-    with get_db() as conn:
-        cursor = conn.execute(
-            "INSERT INTO memories (content, category, created_at) VALUES (?, ?, ?)",
-            (
-                content.strip(),
-                category.strip(),
-                datetime.now(timezone.utc).isoformat()
-            )
+    try:
+        result = api_request(
+            "POST",
+            "/save",
+            json={
+                "content": content.strip(),
+                "category": category.strip(),
+                "source": "stacky"
+            }
         )
-        return f"Memorie salvata cu succes. ID: {cursor.lastrowid}"
+        return f"Memorie salvata in memoria comuna. ID: {result['id']}"
+
+    except Exception as e:
+        return f"Eroare la salvarea memoriei: {e}"
+
 
 @server.tool()
 def search_memory(query: str) -> str:
-    """Cauta informatii in memoria permanenta."""
-    with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM memories WHERE content LIKE ? OR category LIKE ? ORDER BY id DESC LIMIT 20",
-            (f"%{query}%", f"%{query}%")
-        ).fetchall()
+    """Cauta informatii in memoria comuna Stacky si RoboDog."""
+    try:
+        result = api_request(
+            "POST",
+            "/search",
+            json={"query": query}
+        )
 
-    if not rows:
-        return "Nu am gasit amintiri relevante."
+        memories = result.get("memories", [])
 
-    return "\n".join(
-        f"ID: {r['id']} | Categoria: {r['category']} | {r['content']}"
-        for r in rows
-    )
+        if not memories:
+            return "Nu am gasit amintiri relevante."
+
+        return "\n".join(
+            f"ID: {m['id']} | Sursa: {m['source']} | "
+            f"Categoria: {m['category']} | {m['content']}"
+            for m in memories
+        )
+
+    except Exception as e:
+        return f"Eroare la cautarea memoriei: {e}"
+
 
 @server.tool()
 def list_memories() -> str:
-    """Afiseaza ultimele 50 de amintiri salvate."""
-    with get_db() as conn:
-        rows = conn.execute(
-            "SELECT * FROM memories ORDER BY id DESC LIMIT 50"
-        ).fetchall()
+    """Afiseaza ultimele 50 de amintiri din memoria comuna."""
+    try:
+        result = api_request("GET", "/list")
+        memories = result.get("memories", [])
 
-    if not rows:
-        return "Memoria este goala."
+        if not memories:
+            return "Memoria comuna este goala."
 
-    return "\n".join(
-        f"ID: {r['id']} | {r['category']} | {r['content']}"
-        for r in rows
-    )
+        return "\n".join(
+            f"ID: {m['id']} | Sursa: {m['source']} | "
+            f"Categoria: {m['category']} | {m['content']}"
+            for m in memories
+        )
+
+    except Exception as e:
+        return f"Eroare la listarea memoriei: {e}"
+
 
 @server.tool()
 def delete_memory(memory_id: int) -> str:
-    """Sterge o amintire folosind ID-ul acesteia."""
-    with get_db() as conn:
-        cursor = conn.execute(
-            "DELETE FROM memories WHERE id = ?", (memory_id,)
-        )
+    """Sterge o amintire din memoria comuna folosind ID-ul acesteia."""
+    try:
+        result = api_request("DELETE", f"/delete/{memory_id}")
+        return f"Memoria {memory_id} a fost stearsa din memoria comuna."
 
-        if cursor.rowcount == 0:
-            return "Nu exista o amintire cu acest ID."
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            return f"Nu exista o memorie cu ID-ul {memory_id}."
+        return f"Eroare la stergerea memoriei: {e}"
 
-    return f"Memoria {memory_id} a fost stearsa."
+    except Exception as e:
+        return f"Eroare la stergerea memoriei: {e}"
 
-initialize()
 
 if __name__ == "__main__":
     server.run(transport="stdio")
