@@ -5,8 +5,9 @@ from mcp.server.fastmcp import FastMCP
 
 API_URL = os.environ["SHARED_MEMORY_URL"].rstrip("/")
 API_TOKEN = os.environ["SHARED_MEMORY_TOKEN"]
+SOURCE_NAME = os.getenv("MEMORY_SOURCE", "stacky")
 
-server = FastMCP("Stacky Shared Memory")
+server = FastMCP("Shared Memory")
 
 
 def api_request(method: str, endpoint: str, **kwargs):
@@ -28,7 +29,7 @@ def api_request(method: str, endpoint: str, **kwargs):
 
 @server.tool()
 def save_memory(content: str, category: str = "general") -> str:
-    """Salveaza o informatie in memoria comuna Stacky si RoboDog."""
+    """Salveaza o informatie in memoria comuna."""
     if not content.strip():
         return "Eroare: memoria nu poate fi goala."
 
@@ -39,7 +40,7 @@ def save_memory(content: str, category: str = "general") -> str:
             json={
                 "content": content.strip(),
                 "category": category.strip(),
-                "source": "stacky"
+                "source": SOURCE_NAME
             }
         )
         return f"Memorie salvata in memoria comuna. ID: {result['id']}"
@@ -50,14 +51,9 @@ def save_memory(content: str, category: str = "general") -> str:
 
 @server.tool()
 def search_memory(query: str) -> str:
-    """Cauta informatii in memoria comuna Stacky si RoboDog."""
+    """Cauta informatii in memoria comuna."""
     try:
-        result = api_request(
-            "POST",
-            "/search",
-            json={"query": query}
-        )
-
+        result = api_request("POST", "/search", json={"query": query})
         memories = result.get("memories", [])
 
         if not memories:
@@ -75,7 +71,7 @@ def search_memory(query: str) -> str:
 
 @server.tool()
 def list_memories() -> str:
-    """Afiseaza ultimele 50 de amintiri din memoria comuna."""
+    """Afiseaza ultimele 50 de amintiri."""
     try:
         result = api_request("GET", "/list")
         memories = result.get("memories", [])
@@ -95,18 +91,18 @@ def list_memories() -> str:
 
 @server.tool()
 def delete_memory(memory_id: int) -> str:
-    """Sterge o amintire din memoria comuna folosind ID-ul acesteia."""
+    """Sterge o amintire dupa ID."""
     try:
-        result = api_request("DELETE", f"/delete/{memory_id}")
-        return f"Memoria {memory_id} a fost stearsa din memoria comuna."
+        api_request("DELETE", f"/delete/{memory_id}")
+        return f"Memoria {memory_id} a fost stearsa."
 
     except httpx.HTTPStatusError as e:
         if e.response.status_code == 404:
             return f"Nu exista o memorie cu ID-ul {memory_id}."
-        return f"Eroare la stergerea memoriei: {e}"
+        return f"Eroare la stergere: {e}"
 
     except Exception as e:
-        return f"Eroare la stergerea memoriei: {e}"
+        return f"Eroare la stergere: {e}"
 
 
 if __name__ == "__main__":
